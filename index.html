@@ -4,58 +4,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Friends Calendar</title>
+<meta name="theme-color" content="#ff5a5f">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
-<style>
-:root{color-scheme:light dark}
-[hidden]{display:none!important}
-body{font:17px/1.45 system-ui,sans-serif;margin:0 auto;max-width:640px;padding:16px}
-h1{font-size:22px;margin:0 0 12px}h2{font-size:19px;margin:20px 0 4px}
-button,input,textarea{font:inherit;min-height:44px;box-sizing:border-box}
-form input,form textarea{display:block;width:100%}
-label{display:block;margin:10px 0}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>label{flex:1;min-width:0;margin:0}
-#month{flex:1;text-align:center;font-weight:600}
-#grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:10px 0;text-align:center}
-#grid button{border:0;background:none;color:inherit;min-height:50px;padding:0;line-height:1.1}
-#grid i{display:block;font-style:normal;font-size:13px;min-height:15px}
-#grid .today{text-decoration:underline;font-weight:700}
-#grid .on{background:CanvasText;color:Canvas}
-.ev{padding:12px 0;border-top:1px solid #8886;overflow-wrap:anywhere}
-.ev b{font-size:19px;display:block}.ev p{margin:4px 0;white-space:pre-wrap}
-.ev button[aria-pressed=true]{background:CanvasText;color:Canvas}
-dialog{width:min(560px,calc(100vw - 24px));box-sizing:border-box;padding:16px}
-.err{color:light-dark(#b00020,#ff8a8a)}
-</style>
+<link rel="preload" href="display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
-<h1>Friends Calendar</h1>
 <form id="join" hidden>
-<p>Type your group code and your name. Use the same name every time.</p>
+<div class="sheet" aria-hidden="true"><span id="jDay"></span><b id="jNum"></b></div>
+<h1>Friends Calendar</h1>
 <label>Group code <input id="code" required autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
 <label>Your name <input id="name" required maxlength="30" autocomplete="given-name"></label>
-<button>Open calendar</button>
+<button class="big">Open calendar</button>
 <p class="err" id="joinErr" role="alert"></p>
+<p>Use the same name every time so your events stay yours.</p>
 </form>
-<main id="app" hidden>
-<div class="row"><button id="prev" aria-label="Previous month">&lt;</button><span id="month"></span><button id="next" aria-label="Next month">&gt;</button><button id="now">Today</button></div>
+<div id="app" hidden>
+<header>
+<div class="wrap">
+<div class="top"><h1><span id="month"></span> <span id="year"></span></h1>
+<nav><button id="now">Today</button><button id="prev" aria-label="Previous month"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><button id="next" aria-label="Next month"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></nav></div>
 <div id="grid"></div>
-<button id="add">Add event</button>
+</div>
+</header>
+<main class="wrap">
 <p id="status" role="status"></p>
-<h2 id="dayName"></h2><div id="dayList"></div>
-<h2>Coming up</h2><div id="soon"></div>
-<h2>You</h2><p id="who"></p>
-<div class="row"><button id="invite">Copy invite link</button><button id="leave">Change name or code</button></div>
+<section><h2 id="dayName"></h2><div id="dayList"></div></section>
+<section id="soonBox"><h2>Coming up</h2><div id="soon"></div></section>
+<footer><p id="who"></p><button id="invite">Copy invite link</button><button id="leave">Change name or code</button></footer>
 </main>
-<dialog id="dlg"><form id="edit">
-<label>What <input id="title" required maxlength="100"></label>
+<button id="add" class="big">Add event</button>
+</div>
+<dialog id="dlg" aria-labelledby="dlgT"><form id="edit" class="wrap">
+<h2 id="dlgT">New event</h2>
+<label>What <input id="title" required maxlength="100" placeholder="Bowling, movie night, lift"></label>
 <label>Day <input id="day" type="date" required></label>
-<div class="row"><label>Starts <input id="starts" type="time"></label><label>Ends <input id="ends" type="time"></label></div>
+<div class="two"><label>Starts <input id="starts" type="time"></label><label>Ends <input id="ends" type="time"></label></div>
 <label>Where <input id="place" maxlength="200"></label>
 <label>Notes <textarea id="notes" maxlength="1000" rows="3"></textarea></label>
 <p class="err" id="editErr" role="alert"></p>
-<div class="row"><button id="save">Save</button><button type="button" id="cancel">Cancel</button></div>
+<button id="save" class="big">Save event</button><button type="button" id="cancel">Cancel</button>
 </form></dialog>
-<script src="app.js"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
