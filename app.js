@@ -37,42 +37,51 @@ async function load(force) {
 const refresh = () => load().catch(e => { if (e.why === 'wrong code') showJoin(e.message); else $('status').textContent = e.message + ' Showing the last saved copy.'; });
 
 const MONTHS = ['#9ad7ff', '#ff8fb1', '#7fe0a0', '#c9b6ff', '#ffd23f', '#5fd3c6', '#ff7a66', '#ffb02e', '#b5d24a', '#ff8a3d', '#e0ab86', '#ff5a5f'];
-const PEOPLE = ['#ffd23f', '#9ad7ff', '#ff8fb1', '#7fe0a0', '#c9b6ff', '#ff8a3d', '#5fd3c6', '#b5d24a'];
+const PEOPLE = ['#ffd23f', '#9ad7ff', '#ff8fb1', '#7fe0a0', '#c9b6ff', '#ff8a3d', '#5fd3c6', '#b5d24a', '#ff7a66', '#86a8ff', '#f0a3f5', '#e0ab86', '#d6dde4'];
 // the same name always gets the same colour
 const tint = n => PEOPLE[[...n.toLowerCase()].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7) % PEOPLE.length];
 
-function card(e, showDay) {
-  const box = el('article', '', { className: 'ev' }), when = el('div', '', { className: 'when' }), info = el('div');
-  const day = date(e.day), start = e.starts ? clock(e.starts) : 'All day';
-  when.append(showDay ? day.toLocaleDateString([], { month: 'short', day: 'numeric' }) : start);
-  for (const t of showDay ? [day.toLocaleDateString([], { weekday: 'long' }), start] : e.ends ? ['to ' + clock(e.ends)] : []) when.append(el('small', t));
-  if (showDay) when.style.setProperty('--m', MONTHS[day.getMonth()]);
-  info.append(el('h3', e.title));
-  if (e.place) info.append(el('p', e.place));
-  if (showDay && e.ends) info.append(el('p', 'Ends ' + clock(e.ends)));
-  if (e.notes) info.append(el('p', e.notes));
+const face = (n, tag = 'b') => { const b = el(tag, [...n][0].toUpperCase(), { className: 'face' }); b.style.setProperty('--c', tint(n)); b.ariaHidden = 'true'; return b; };
+const said = (e, a) => Object.keys(e.going).filter(p => e.going[p] === a);
+const myAnswer = e => Object.entries(e.going).find(([p]) => same(p, me))?.[1];
+
+function card(e) {
+  const box = el('article', '', { className: 'ev' });
+  box.append(el('p', e.starts ? clock(e.starts) + (e.ends ? ' to ' + clock(e.ends) : '') : 'All day', { className: 'when' }), el('h3', e.title));
+  if (e.place) box.append(el('p', e.place, { className: 'place' }));
+  if (e.notes) box.append(el('p', e.notes));
   const ppl = el('div', '', { className: 'ppl' });
-  for (const [a, label] of [['yes', ''], ['maybe', ' (maybe)'], ['no', " (can't)"]])
-    for (const p of Object.keys(e.going).filter(p => e.going[p] === a)) {
-      const s = el('span'), b = el('b', [...p][0].toUpperCase());
-      b.style.setProperty('--c', tint(p)); b.ariaHidden = 'true';
-      s.append(b, p + label); ppl.append(s);
-    }
-  if (ppl.children.length) info.append(ppl);
-  const mine = Object.entries(e.going).find(([p]) => same(p, me))?.[1];
-  const row = el('div', '', { className: 'rsvp' });
+  for (const [a, label] of [['yes', 'Going'], ['maybe', 'Maybe'], ['no', "Can't"]]) {
+    const who = said(e, a); if (!who.length) continue;
+    const row = el('div', '', { className: a }), f = el('span', '', { className: 'faces' });
+    f.append(...who.slice(0, 6).map(p => face(p))); row.append(f, el('span', label + ': ' + who.join(', '))); ppl.append(row);
+  }
+  box.append(ppl);
+  const mine = myAnswer(e), row = el('div', '', { className: 'rsvp' });
   for (const [a, label] of [['yes', 'Going'], ['maybe', 'Maybe'], ['no', "Can't"]]) {
     const b = el('button', label); b.setAttribute('aria-pressed', mine === a);
     b.onclick = () => act(b, 'fc_rsvp', { p_name: me, p_id: e.id, p_answer: mine === a ? null : a });
     row.append(b);
   }
-  box.append(when, info, row);
+  box.append(row);
   if (same(e.by, me)) {
     const own = el('div', '', { className: 'own' }), d = el('button', 'Delete');
     d.onclick = () => { if (d.dataset.sure) act(d, 'fc_delete', { p_name: me, p_id: e.id }); else { d.dataset.sure = 1; d.textContent = 'Tap again to delete'; } };
     own.append(el('button', 'Edit', { onclick: () => open_(e) }), d); box.append(own);
-  } else info.append(el('p', 'Added by ' + e.by));
+  } else box.append(el('p', 'Added by ' + e.by, { className: 'by' }));
   return box;
+}
+// a line under "Coming up": tap it to open that day
+function soonRow(e) {
+  const b = el('button', '', { className: 'soon' }), d = date(e.day), tile = el('span', '', { className: 'tile' }), info = el('span', '', { className: 'info' }), f = el('span', '', { className: 'faces' });
+  tile.style.setProperty('--m', MONTHS[d.getMonth()]);
+  tile.append(el('small', d.toLocaleDateString([], { month: 'short' })), el('b', d.getDate()));
+  info.append(el('strong', e.title), el('small', d.toLocaleDateString([], { weekday: 'long' }) + (e.starts ? ', ' + clock(e.starts) : '')));
+  const yes = said(e, 'yes'); f.append(...yes.slice(0, 3).map(p => face(p))); if (yes.length > 3) f.append(el('b', '+' + (yes.length - 3), { className: 'face more' }));
+  if (!myAnswer(e)) info.append(el('em', 'Are you going?'));
+  b.append(tile, info, f);
+  b.onclick = () => { sel = e.day; view = date(sel); view.setDate(1); draw(); $('dayName').scrollIntoView({ block: 'center' }); };
+  return b;
 }
 async function act(btn, fn, args) {
   btn.disabled = true;
@@ -86,18 +95,19 @@ function draw() {
   const cells = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => el('span', d));
   for (let i = 0; i < view.getDay(); i++) cells.push(el('span'));
   for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) {
-    const s = iso(new Date(y, m, d)), n = events.filter(e => e.day === s).length;
-    const b = el('button', d, { className: (s === today ? 'today ' : '') + (n ? 'has ' : '') + (s === sel ? 'on' : '') });
-    if (n) { const i = el('i'); for (let k = 0; k < Math.min(n, 3); k++) i.append(el('u')); b.append(i); }
+    const s = iso(new Date(y, m, d)), on = events.filter(e => e.day === s), n = on.length;
+    const b = el('button', d, { className: (s === today ? 'today ' : s < today ? 'past ' : '') + (n ? 'has ' : '') + (s === sel ? 'on' : '') });
+    if (n) { const i = el('i'); const who = [...new Set(on.flatMap(e => said(e, 'yes')))].slice(0, 4);
+      i.append(...(who.length ? who : ['']).map(p => { const u = el('u'); if (p) u.style.background = tint(p); return u; })); b.append(i); }
     b.setAttribute('aria-label', longDay(s) + (n ? ', ' + n + (n > 1 ? ' events' : ' event') : ''));
     b.onclick = () => { sel = s; draw(); };
     cells.push(b);
   }
   $('grid').replaceChildren(...cells);
   $('dayName').textContent = longDay(sel);
-  const fill = (id, list, none, showDay) => $(id).replaceChildren(...(list.length ? list.map(e => card(e, showDay)) : [el('p', none)]));
-  fill('dayList', events.filter(e => e.day === sel), 'Nothing planned.');
-  fill('soon', events.filter(e => e.day >= today && e.day !== sel).slice(0, 10), 'Nothing else coming up.', true);
+  const fill = (id, list, none, make) => $(id).replaceChildren(...(list.length ? list.map(make) : [el('p', none, { className: 'none' })]));
+  fill('dayList', events.filter(e => e.day === sel), 'Nothing planned yet.', card);
+  fill('soon', events.filter(e => e.day >= today && e.day !== sel).slice(0, 10), 'Nothing else coming up.', soonRow);
   $('who').textContent = 'You are ' + me + '.';
 }
 function open_(e) {

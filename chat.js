@@ -1,6 +1,6 @@
 // Group chat: text plus any file, behind the same group code as the calendar.
 const STORE = URL_.replace('rest/v1/rpc/', 'storage/v1/object/'), MAX = 50 * 1024 * 1024;
-let msgs = new Map(), rev = 0, chatCode = null, newest = 0, seen = 0, picked = [], polling = false, sending = false;
+let msgs = new Map(), rev = 0, chatCode = null, chatMe = '', newest = 0, seen = 0, picked = [], polling = false, sending = false;
 
 const time = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const fileUrl = (m, save) => STORE + 'public/fc-files/' + m.file + (save ? '?download=' + encodeURIComponent(m.name || 'file') : '');
@@ -13,9 +13,9 @@ $('msgs').addEventListener('scroll', () => { stuck = atEnd(); });
 new ResizeObserver(() => { if (stuck) toEnd(); }).observe($('msgList'));
 
 function chatStart() {
-  if (chatCode !== code) {
-    msgs = new Map(); rev = newest = 0; chatCode = code; seen = Number(get('seen-' + code)) || 0;
-    $('msgList').replaceChildren(el('p', 'No messages yet. Say something, or send a photo, video or file.', { id: 'noMsgs' })); showUnread();
+  if (chatCode !== code || chatMe !== me) {
+    msgs = new Map(); rev = newest = 0; chatCode = code; chatMe = me; seen = Number(get('seen-' + code)) || 0;
+    $('msgList').replaceChildren(nobody()); showUnread();
   }
   chatPoll();
 }
@@ -26,8 +26,9 @@ async function chatPoll() {
   try {
     const d = await rpc('fc_chat', { p_after: rev });
     if (c === chatCode) {
+      $('chatOpen').hidden = false; // stays hidden until the chat's tables exist
       const stick = first || atEnd();
-      rev = d.rev; for (const m of d.list) put(m);
+      rev = d.rev; for (const m of d.list) { put(m); if (!first) msgs.get(m.id)?.node.classList.add('new'); }
       if (d.list.length) { tidy(); if (stick) toEnd(); }
       if (first && !get('seen-' + c)) markSeen(); // someone new does not start with old messages as unread
       if ($('chat').open) markSeen(); else showUnread();
@@ -37,11 +38,21 @@ async function chatPoll() {
   polling = false;
 }
 function sayErr(t, poll) { $('sayErr').textContent = t; if (poll) $('sayErr').dataset.poll = 1; else delete $('sayErr').dataset.poll; }
+function nobody() {
+  const d = el('div', '', { id: 'noMsgs' });
+  d.append(el('h3', 'Say something first.'), el('p', 'Texts, photos, videos, any file. Everyone with the group code sees it.')); return d;
+}
 function markSeen() { seen = newest; set('seen-' + chatCode, String(seen)); showUnread(); }
 function showUnread() {
   const n = [...msgs.values()].filter(x => x.m.id > seen && !same(x.m.by, me)).length;
   $('unread').hidden = !n; $('unread').textContent = n > 99 ? '99+' : n;
-  $('chatOpen').setAttribute('aria-label', 'Chat' + (n ? ', ' + n + ' new' : ''));
+  const m = [...msgs.values()].reduce((a, x) => !a || x.m.id > a.id ? x.m : a, null), kind = m?.file && ({ image: 'a photo', video: 'a video', audio: 'a sound' }[(m.type || '').split('/')[0]] || 'a file');
+  const who = m && (same(m.by, me) ? 'You' : m.by), line = !m ? 'Say something first' : m.text ? who + ': ' + m.text : who + ' sent ' + kind;
+  $('last').textContent = line; $('lastFace').replaceChildren(face(m ? m.by : me));
+  $('chatOpen').setAttribute('aria-label', 'Group chat. ' + (n ? n + ' new. ' : '') + line);
+  const crew = [...new Map([...msgs.values()].reverse().map(x => [x.m.by.toLowerCase(), x.m.by])).values()];
+  $('crew').replaceChildren(...crew.slice(0, 4).map(p => face(p))); if (crew.length > 4) $('crew').append(el('b', '+' + (crew.length - 4), { className: 'face more' }));
+  $('crew').ariaLabel = 'Talking here: ' + crew.join(', '); $('crew').hidden = !crew.length;
 }
 function put(m) {
   newest = Math.max(newest, m.id);
@@ -65,15 +76,17 @@ function tidy() {
   $('noMsgs').hidden = msgs.size > 0;
 }
 function bubble(m, at) {
-  const mine = same(m.by, me), box = el('article', '', { className: 'msg' + (mine ? ' mine' : '') }), head = el('header'), dot = el('b', [...m.by][0].toUpperCase());
+  const mine = same(m.by, me), box = el('article', '', { className: 'msg' + (mine ? ' mine' : '') }), head = el('header'), bub = el('div', '', { className: 'bub' });
   box.dataset.id = m.id;
-  dot.style.setProperty('--c', tint(m.by)); dot.ariaHidden = 'true';
-  head.append(dot, el('strong', mine ? 'You' : m.by), el('time', time(at))); box.append(head);
-  if (m.file) box.append(media(m));
+  box.style.setProperty('--c', tint(m.by));
+  if (!mine) { box.append(face(m.by)); head.append(el('strong', m.by)); }
+  head.append(el('time', time(at))); box.append(head, bub);
+  if (m.file) bub.append(media(m));
+  else if (/^(\p{Extended_Pictographic}|\p{Emoji_Component}(?<![\d#*])|\s){1,12}$/u.test(m.text)) box.classList.add('jumbo');
   if (m.text) {
     const p = el('p');
     for (const part of m.text.split(/(https?:\/\/[^\s<>"]+)/)) p.append(/^https?:\/\//.test(part) ? el('a', part, { href: part, target: '_blank', rel: 'noopener noreferrer' }) : part);
-    box.append(p);
+    bub.append(p);
   }
   if (mine) {
     if (m.file) box.classList.add('hasFile');
@@ -95,7 +108,10 @@ function bubble(m, at) {
   return box;
 }
 function media(m) {
-  const kind = (m.type || '').split('/')[0], link = () => el('a', m.name || 'File', { className: 'file', href: fileUrl(m, true) });
+  const kind = (m.type || '').split('/')[0], link = () => {
+    const a = el('a', '', { className: 'file', href: fileUrl(m, true) }), ext = /\.(\w{1,5})$/.exec(m.name || '')?.[1];
+    a.append(el('b', ext || 'file'), el('span', m.name || 'File')); return a;
+  };
   const swap = n => { n.onerror = () => n.replaceWith(link()); return n; }; // formats this phone cannot show become a download
   if (kind === 'image') {
     const a = el('a', '', { href: fileUrl(m), target: '_blank', rel: 'noopener' }), i = el('img', '', { src: fileUrl(m), alt: m.name || 'Photo' });
@@ -120,6 +136,9 @@ function showPicked() {
   $('picked').replaceChildren(...picked.map(f => {
     const b = el('button', 'Remove', { type: 'button', disabled: sending }), d = el('div'); b.setAttribute('aria-label', 'Remove ' + f.name);
     b.onclick = () => { picked = picked.filter(x => x !== f); showPicked(); };
+    const t = el('b', /\.(\w{1,5})$/.exec(f.name)?.[1] || 'file');
+    if (f.type.startsWith('image/')) { const i = el('img', '', { src: URL.createObjectURL(f), alt: '' }); i.onload = () => URL.revokeObjectURL(i.src); i.onerror = () => i.replaceWith(t); d.append(i); } else d.append(t);
+    b.textContent = '';  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>';
     d.append(el('span', f.name), b); return d;
   }));
 }
@@ -153,15 +172,15 @@ $('say').onsubmit = async ev => {
     if (!picked.length) { await rpc('fc_say', { p_name: me, p_text: words }); wordsGone(); }
     while (picked.length) {
       const f = await shrink(picked[0]), type = f.type || 'application/octet-stream';
-      $('send').textContent = '0%';
+      $('send').dataset.p = '0%';
       const path = await rpc('fc_ticket', { p_name: me });
-      await upload(path, f, type, n => { $('send').textContent = n + '%'; });
+      await upload(path, f, type, n => { $('send').dataset.p = n + '%'; });
       await rpc('fc_say', { p_name: me, p_text: words, p_file: path, p_file_name: f.name.slice(0, 200), p_file_type: type.slice(0, 100) });
       wordsGone(); picked.shift(); showPicked();
     }
     sent = true;
   } catch (e) { sayErr(e.message); }
-  sending = false; $('send').disabled = $('files').disabled = false; $('send').textContent = 'Send'; showPicked();
+  sending = false; $('send').disabled = $('files').disabled = false; delete $('send').dataset.p; showPicked();
   await chatPoll(); if (sent) toEnd();
 };
 const grow = () => { const t = $('text'); t.style.height = ''; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; };
