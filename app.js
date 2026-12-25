@@ -15,7 +15,9 @@ let code = get('code'), me = get('name'), events = [], editing = null, sel = iso
 view.setDate(1);
 
 const WORDS = { 'wrong code': 'That group code is not right.', 'bad name': 'Type a name, up to 30 letters.', 'not yours': 'Only the person who added an event can change it.',
-  'event gone': 'That event was deleted.', 'calendar full': 'The calendar is full. Delete some old events first.' };
+  'event gone': 'That event was deleted.', 'calendar full': 'The calendar is full. Delete some old events first.',
+  'not your message': 'Only the person who sent a message can delete it.', 'bad message': 'That message could not be sent.', 'slow down': 'Too many messages at once. Wait a few seconds.',
+  'files full': 'The chat is out of file space. Delete some old photos or videos first.' };
 async function rpc(fn, args) {
   let r;
   try {
@@ -107,7 +109,7 @@ function showJoin(msg = '') {
   const t = new Date(); paint(MONTHS[t.getMonth()]); $('jNum').textContent = t.getDate(); $('jDay').textContent = t.toLocaleDateString([], { month: 'long' });
   $('app').hidden = true; $('join').hidden = false; $('code').value = code; $('name').value = me; $('joinErr').textContent = msg;
 }
-function showApp() { $('join').hidden = true; $('app').hidden = false; draw(); }
+function showApp() { $('join').hidden = true; $('app').hidden = false; draw(); chatStart(); }
 
 $('join').onsubmit = async ev => {
   ev.preventDefault();
@@ -142,13 +144,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden || $('app').hidden) return;
   const t = iso(new Date());
   if (t !== lastDay) { lastDay = t; if (!$('dlg').open) $('now').click(); }
-  refresh();
+  refresh(); chatPoll();
 });
 // skipped while a delete is waiting for its second tap
-setInterval(() => { if (!document.hidden && !$('app').hidden && !$('dlg').open && !document.querySelector('[data-sure]')) refresh(); }, 30000);
-
-const invited = location.hash.slice(1).toUpperCase().replace(/[^A-Z0-9]/g, '');
-if (invited) { history.replaceState(null, '', location.pathname); if (invited !== code) { code = invited; showJoin(); } }
-if ($('join').hidden) {
-  if (code && me) { try { events = JSON.parse(get('cache') || '[]'); } catch {} showApp(); refresh(); } else showJoin();
-}
+setInterval(() => { if (!document.hidden && !$('app').hidden && !$('dlg').open && !$('chat').open && !document.querySelector('[data-sure]')) refresh(); }, 30000);
