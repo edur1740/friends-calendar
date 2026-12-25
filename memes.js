@@ -30,3 +30,31 @@ const MEMES = [
   ['"I don\'t want anything this year"', 'Has a list. It has 14 things on it.',
     HEAD + fill('M26 44C30 10 74-6 106 30L95 44Z', '#1f8f4d') + dot(108, 34, 9, '#fff') + `<circle cx="108" cy="34" r="9" fill="none" stroke="#17120f" stroke-width="4"/>` + fill('M22 40h78v13H22Z', '#fff') + dot(48, 66) + dot(80, 66) + line('M44 58h9M75 60l10-5') + line('M54 84c8 4 14 2 18-3') + fill('M84 78h30v44H84Z', '#fff') + line('M91 88h16M91 97h16M91 106h16M91 115h9', K, 3)]
 ];
+
+// Public domain paintings from Wikimedia Commons: [top line, punchline, file, what part to show, credit].
+// If one can't load, the drawing above is shown instead.
+const ART = [
+  ['Walking home from the gym on January 2nd', 'Every machine was taken.', 'Pieter Bruegel the Elder - Hunters in the Snow (Winter) - Google Art Project.jpg', '0% 60%', 'Bruegel, 1565'],
+  ['"Got a date for Valentine\'s?"', 'Verily. With the squat rack.', "Portrait de l'artiste sous les traits d'un moqueur - Musée du Louvre Peintures RF 2261.jpg", '50% 25%', 'Joseph Ducreux, 1790s'],
+  ['The clocks moved one hour', 'My sleep schedule:', 'John Henry Fuseli - The Nightmare.JPG', '50% 60%', 'Henry Fuseli, 1781'],
+  ['Weather app: "light rain"', 'The rain:', 'Tsunami by hokusai 19th century.jpg', '30% 50%', 'Hokusai, 1830s'],
+  ['"I\'ll just rest my eyes, then study"', 'Finals are in nine hours.', 'Goya-Capricho-43.jpg', '50% 75%', 'Goya, 1799'],
+  ['School got out ten minutes ago', 'The group chat:', 'Pieter Brueghel the Elder - The Dutch Proverbs - Google Art Project.jpg', '40% 60%', 'Bruegel, 1559'],
+  ['"Relax, I\'ve done fireworks before"', 'Four minutes later:', 'Turner-The Burning of the Houses of Lords and Commons.jpg', '50% 45%', 'J. M. W. Turner, 1835'],
+  ['"We should do something today"', 'Us, all of August:', 'Pieter Bruegel the Elder- The Harvesters - Google Art Project.jpg', '65% 90%', 'Bruegel, 1565'],
+  ['Group project, 58 members', 'Two of them are doing it.', '"The School of Athens" by Raffaello Sanzio da Urbino.jpg', '50% 60%', 'Raphael, 1511'],
+  ['"So what are you supposed to be?"', 'Tired.', 'Vincent van Gogh - Head of a skeleton with a burning cigarette - Google Art Project.jpg', '50% 25%', 'Van Gogh, 1886'],
+  ['"I only had one plate"', 'It was a serving plate.', 'Pieter Bruegel d. Ä. 037.jpg', '50% 70%', 'Bruegel, 1567'],
+  ['It\'s December 24th', 'I have bought zero gifts.', 'Gustave Courbet - Le Désespéré (1843).jpg', '50% 40%', 'Gustave Courbet, 1840s']
+];
+function showMeme(m) {
+  const $ = id => document.getElementById(id), [top, end, file, spot, credit] = ART[m], img = $('memePic');
+  const put = (a, b, painted) => { $('memeTop').textContent = a; $('memeEnd').textContent = b; img.hidden = $('memeBy').hidden = !painted; $('memeArt').toggleAttribute('hidden', painted); $('meme').classList.toggle('lead', b.endsWith(':')); };
+  if (img.dataset.m === String(m)) return;
+  img.dataset.m = m; put(top, end, true);
+  $('memeArt').innerHTML = MEMES[m][2];
+  img.onerror = () => { if (img.dataset.m === String(m)) put(MEMES[m][0], MEMES[m][1], false); };
+  img.style.objectPosition = spot; img.alt = 'Old painting: ' + credit;
+  img.src = 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(file) + '?width=960';
+  $('memeBy').textContent = credit; $('memeBy').href = 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(file.replace(/ /g, '_'));
+}
