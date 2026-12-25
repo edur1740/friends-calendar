@@ -29,7 +29,7 @@ nav button{background:none;padding:0 12px}nav svg{width:28px;display:block;fill:
 #grid i{display:flex;gap:3px;height:4px}#grid i u{width:9px;background:currentColor}
 #grid .today{background:#ffffff70}
 #grid .has{background:var(--ink);color:#fff}
-#grid .today.has{color:var(--m)}
+#grid .today.has:not(.on){color:var(--m)}
 #grid button.on{background:#fff;color:var(--ink)}
 
 main{padding-top:26px;padding-bottom:110px}
