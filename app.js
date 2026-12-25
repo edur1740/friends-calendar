@@ -38,18 +38,32 @@ async function load(force) {
   const n = ++seq, data = await rpc('fc_load', {});
   if (n !== seq) return;
   $('status').textContent = '';
-  const who = data.me, was = me + boss + claim; me = who.name; boss = who.owner; claim = who.claim; code = who.code; set('name', me); set('code', code);
+  const who = data.me, was = me + boss + claim; me = who.name; boss = who.owner; claim = who.claim; code = who.code; members = data.people || []; set('people', JSON.stringify(members)); set('name', me); set('code', code);
   const text = JSON.stringify(data.events);
-  if (text !== JSON.stringify(events) || was !== me + boss + claim || force) { events = data.events; set('cache', text); draw(); }
+  if (text !== JSON.stringify(events) || was !== me + boss + claim || roster.key !== members.join('\n') || force) { events = data.events; set('cache', text); draw(); }
 }
 const refresh = () => load().catch(e => { if (['signed out', 'blocked'].includes(e.why)) kicked(e); else $('status').textContent = e.message + ' Showing the last saved copy.'; });
 
 const MONTHS = ['#9ad7ff', '#ff8fb1', '#7fe0a0', '#c9b6ff', '#ffd23f', '#5fd3c6', '#ff7a66', '#ffb02e', '#b5d24a', '#ff8a3d', '#e0ab86', '#ff5a5f'];
-const PEOPLE = ['#ffd23f', '#9ad7ff', '#ff8fb1', '#7fe0a0', '#c9b6ff', '#ff8a3d', '#5fd3c6', '#b5d24a', '#ff7a66', '#86a8ff', '#f0a3f5', '#e0ab86', '#d6dde4'];
-// the same name always gets the same colour
-const tint = n => PEOPLE[[...n.toLowerCase()].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7) % PEOPLE.length];
+const PEOPLE = ['#ffd23f', '#9ad7ff', '#ff8fb1', '#7fe0a0', '#c9b6ff', '#ff8a3d', '#45c9ba', '#b5d24a', '#7f9dff', '#ef7fe6', '#e0ab86', '#d3dae2'];
+// Everyone gets their own colour, handed out in the order accounts were made, so it never changes and every phone agrees.
+let colours = new Map(), members = [];
+const tint = n => colours.get(n.toLowerCase()) || PEOPLE[0];
+function roster() {
+  const names = new Set([me, ...events.flatMap(e => [e.by, ...Object.keys(e.going)]), ...[...msgs.values()].map(x => x.m.by)].map(n => n.toLowerCase()));
+  const key = members.join('\n'); if (key === roster.key && [...names].every(n => colours.has(n))) return;
+  roster.key = key; const used = new Set(); colours = new Map();
+  members.forEach((n, i) => { colours.set(n.toLowerCase(), PEOPLE[i % PEOPLE.length]); used.add(i % PEOPLE.length); });
+  // names without an account yet
+  for (const n of [...names].filter(n => !colours.has(n)).sort()) {
+    let k = [...n].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7) % PEOPLE.length;
+    if (used.size < PEOPLE.length) while (used.has(k)) k = (k + 1) % PEOPLE.length;
+    used.add(k); colours.set(n, PEOPLE[k]);
+  }
+  for (const x of document.querySelectorAll('[data-who]')) x.style.setProperty('--c', tint(x.dataset.who));
+}
 
-const face = (n, tag = 'b') => { const b = el(tag, [...n][0].toUpperCase(), { className: 'face' }); b.style.setProperty('--c', tint(n)); b.ariaHidden = 'true'; return b; };
+const face = (n, tag = 'b') => { const b = el(tag, [...n][0].toUpperCase(), { className: 'face' }); b.dataset.who = n; b.style.setProperty('--c', tint(n)); b.ariaHidden = 'true'; return b; };
 const said = (e, a) => Object.keys(e.going).filter(p => e.going[p] === a);
 const myAnswer = e => Object.entries(e.going).find(([p]) => same(p, me))?.[1];
 
@@ -98,6 +112,7 @@ async function act(btn, fn, args) {
 }
 function paint(c) { document.documentElement.style.setProperty('--m', c); document.querySelector('[name=theme-color]').content = c; }
 function draw() {
+  roster();
   const today = iso(new Date()), y = view.getFullYear(), m = view.getMonth();
   $('month').textContent = view.toLocaleDateString([], { month: 'long' }); $('year').textContent = y;
   paint(MONTHS[m]);
@@ -109,7 +124,7 @@ function draw() {
     if (n) { const i = el('i'); const who = [...new Set(on.flatMap(e => said(e, 'yes')))].slice(0, 4);
       i.append(...(who.length ? who : ['']).map(p => { const u = el('u'); if (p) u.style.background = tint(p); return u; })); b.append(i); }
     b.setAttribute('aria-label', longDay(s) + (n ? ', ' + n + (n > 1 ? ' events' : ' event') : ''));
-    b.onclick = () => { sel = s; draw(); };
+    b.onclick = () => { sel = s; draw(); if (n) reveal(); };
     cells.push(b);
   }
   $('grid').replaceChildren(...cells);
@@ -119,6 +134,11 @@ function draw() {
   fill('soon', events.filter(e => e.day >= today && e.day !== sel).slice(0, 10), 'Nothing else coming up.', soonRow);
   $('who').textContent = 'You are ' + me + (boss ? ', the owner.' : '.'); $('ownOpen').textContent = boss ? 'Account and owner controls' : 'Account';
 }
+// scroll just enough that the first event (or at least its answer buttons) clears the bar at the bottom
+function reveal() {
+  const ev = document.querySelector('#dayList .ev'), r = ev.offsetHeight < innerHeight * .55 ? ev : ev.querySelector('.rsvp'), gap = r.getBoundingClientRect().bottom + 36 - $('bar').getBoundingClientRect().top, box = matchMedia('(min-width:1000px)').matches ? document.querySelector('main') : window;
+  if (gap > 0) box.scrollBy({ top: gap, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+}
 function open_(e) {
   editing = e?.id ?? null;
   for (const k of ['title', 'starts', 'ends', 'place', 'notes']) $(k).value = e?.[k] ?? '';
@@ -126,15 +146,21 @@ function open_(e) {
 }
 let making = false;
 function joinMode(up) {
-  making = up; $('codeBox').hidden = !up; $('code').required = up; $('jPassword').value = '';
+  making = up; $('codeBox').hidden = !up; $('code').required = up; $('jPassword').value = ''; $('jPassword').removeAttribute('aria-invalid');
   $('tabUp').setAttribute('aria-pressed', up); $('tabIn').setAttribute('aria-pressed', !up);
   $('jPass').textContent = up ? 'Make a password (8 or more characters)' : 'Password';
   $('jPassword').autocomplete = up ? 'new-password' : 'current-password'; $('jPassword').minLength = up ? 8 : 0;
   $('joinGo').textContent = up ? 'Make account' : 'Sign in';
   $('joinTip').textContent = up ? 'Your friends will see your name. Use a password you do not use anywhere else.' : 'Forgot your password? Ask the owner to reset it.';
 }
+// today's date on the tilted sheet
+function tile() {
+  const t = new Date(); paint(MONTHS[t.getMonth()]);
+  for (const x of document.querySelectorAll('.tNum')) x.textContent = t.getDate();
+  for (const x of document.querySelectorAll('.tDay')) x.textContent = t.toLocaleDateString([], { month: 'long' });
+}
 function showJoin(msg = '', up = !get('had')) {
-  const t = new Date(); paint(MONTHS[t.getMonth()]); $('jNum').textContent = t.getDate(); $('jDay').textContent = t.toLocaleDateString([], { month: 'long' });
+  tile();
   $('app').hidden = true; $('join').hidden = false; $('code').value = code; $('name').value = me; joinMode(up); $('joinErr').textContent = msg;
 }
 // signed out, or the owner removed this account
@@ -142,7 +168,7 @@ function kicked(e) {
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
   token = ''; set('token', ''); events = []; set('cache', '[]'); showJoin(e.message);
 }
-function showApp() { $('join').hidden = true; $('app').hidden = false; draw(); chatStart(); }
+function showApp() { $('join').hidden = true; $('app').hidden = false; scrollTo(0, 0); draw(); chatStart(); }
 
 $('tabUp').onclick = () => { $('joinErr').textContent = ''; joinMode(true); };
 $('tabIn').onclick = () => { $('joinErr').textContent = ''; joinMode(false); };
@@ -150,11 +176,11 @@ $('join').onsubmit = async ev => {
   ev.preventDefault();
   const n = $('name').value.trim().replace(/\s+/g, ' '), pw = $('jPassword').value;
   if (!n) return $('joinErr').textContent = WORDS['bad name'];
-  $('joinErr').textContent = ''; $('joinGo').disabled = true;
+  $('joinErr').textContent = ''; $('jPassword').removeAttribute('aria-invalid'); $('joinGo').disabled = true;
   try {
     const r = await (making ? call('fc_signup', { p_code: $('code').value, p_name: n, p_password: pw }) : call('fc_signin', { p_name: n, p_password: pw }));
     token = r.token; set('token', token); set('had', '1'); $('jPassword').value = ''; await load(true); showApp();
-  } catch (e) { $('joinErr').textContent = e.message; }
+  } catch (e) { $('joinErr').textContent = e.message; if (e.why === 'wrong password' || e.why === 'short password') { $('jPassword').setAttribute('aria-invalid', 'true'); $('jPassword').focus(); } }
   $('joinGo').disabled = false;
 };
 $('edit').onsubmit = async ev => {
@@ -170,13 +196,17 @@ $('edit').onsubmit = async ev => {
 };
 $('cancel').onclick = () => $('dlg').close();
 $('add').onclick = () => open_();
-$('prev').onclick = () => { view.setMonth(view.getMonth() - 1); draw(); };
-$('next').onclick = () => { view.setMonth(view.getMonth() + 1); draw(); };
+// moving to another month picks a day in it: today if it is this month, otherwise the 1st
+function turn(by) { view.setMonth(view.getMonth() + by); const t = iso(new Date()), first = iso(view); sel = t.slice(0, 7) === first.slice(0, 7) ? t : first; draw(); }
+$('prev').onclick = () => turn(-1);
+$('next').onclick = () => turn(1);
 $('now').onclick = () => { sel = iso(new Date()); view = date(sel); view.setDate(1); draw(); };
-$('invite').onclick = async () => {
+const invite = async ev => {
+  const b = ev.currentTarget;
   const link = location.origin + location.pathname + '#' + code;
-  try { await navigator.clipboard.writeText(link); $('invite').textContent = 'Copied. Send it to a friend'; } catch { $('invite').textContent = link; }
+  try { await navigator.clipboard.writeText(link); b.textContent = 'Copied. Send it to a friend'; } catch { b.textContent = link; }
 };
+$('invite').onclick = $('ownInvite').onclick = invite;
 let lastDay = iso(new Date());
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || $('app').hidden) return;

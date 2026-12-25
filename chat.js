@@ -30,7 +30,7 @@ async function chatPoll() {
       $('chatOpen').hidden = false; // stays hidden until the chat's tables exist
       const stick = first || stuck;
       rev = d.rev; for (const m of d.list) { put(m); if (!first) msgs.get(m.id)?.node.classList.add('new'); }
-      if (d.list.length) { tidy(); if (stick) toEnd(); }
+      if (d.list.length) { roster(); tidy(); if (stick) toEnd(); }
       if (first && !get('seen-' + c)) markSeen(); // someone new does not start with old messages as unread
       if ($('chat').open) markSeen(); else showUnread();
       if ($('sayErr').dataset.poll) sayErr('');
@@ -39,6 +39,9 @@ async function chatPoll() {
   polling = false;
 }
 function sayErr(t, poll) { $('sayErr').textContent = t; if (poll) $('sayErr').dataset.poll = 1; else delete $('sayErr').dataset.poll; }
+function bubbleIcon() {
+  const s = el('span', '', { className: 'face none' }); s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11h-9l-5 4v-4H4z"/></svg>'; return s;
+}
 function nobody() {
   const d = el('div', '', { id: 'noMsgs' });
   d.append(el('h3', 'Say something first.'), el('p', 'Texts, photos, videos, any file. Everyone with the group code sees it.')); return d;
@@ -49,7 +52,7 @@ function showUnread() {
   $('unread').hidden = !n; $('unread').textContent = n > 99 ? '99+' : n;
   const m = [...msgs.values()].reduce((a, x) => !a || x.m.id > a.id ? x.m : a, null), kind = m?.file && ({ image: 'a photo', video: 'a video', audio: 'a sound' }[(m.type || '').split('/')[0]] || 'a file');
   const who = m && (same(m.by, me) ? 'You' : m.by), line = !m ? 'Say something first' : m.text ? who + ': ' + m.text : who + ' sent ' + kind;
-  $('last').textContent = line; $('lastFace').replaceChildren(face(m ? m.by : me));
+  $('last').textContent = line; $('lastFace').replaceChildren(m ? face(m.by) : bubbleIcon());
   $('chatOpen').setAttribute('aria-label', 'Group chat. ' + (n ? n + ' new. ' : '') + line);
   const crew = [...new Map([...msgs.values()].reverse().map(x => [x.m.by.toLowerCase(), x.m.by])).values()];
   $('crew').replaceChildren(...crew.slice(0, 4).map(p => face(p))); if (crew.length > 4) $('crew').append(el('b', '+' + (crew.length - 4), { className: 'face more' }));
@@ -79,7 +82,7 @@ function tidy() {
 function bubble(m, at) {
   const mine = same(m.by, me), box = el('article', '', { className: 'msg' + (mine ? ' mine' : '') }), head = el('header'), bub = el('div', '', { className: 'bub' });
   box.dataset.id = m.id;
-  box.style.setProperty('--c', tint(m.by));
+  box.dataset.who = m.by; box.style.setProperty('--c', tint(m.by));
   if (!mine) { box.append(face(m.by)); head.append(el('strong', m.by)); }
   if (m.owner) head.append(el('span', 'Owner', { className: 'tag' }));
   head.append(el('time', time(at))); box.append(head, bub);
@@ -91,7 +94,6 @@ function bubble(m, at) {
     bub.append(p);
   }
   if (mine || boss) {
-    if (m.file && mine) box.classList.add('hasFile');
     const d = el('button', 'Delete', { className: 'del' });
     d.onclick = async () => {
       if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = 'Tap again to delete'; setTimeout(() => { delete d.dataset.sure; d.textContent = 'Delete'; }, 4000); return; }
@@ -102,9 +104,11 @@ function bubble(m, at) {
         if (m.file) fetch(STORE + 'fc-files/' + m.file, { method: 'DELETE', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY } }).catch(() => {});
       } catch (e) { d.disabled = false; sayErr(e.message); }
     };
-    box.append(d); box.tabIndex = 0;
+    const acts = el('div', '', { className: 'todo' });
+    if (m.file) acts.append(el('a', 'Open', { href: fileUrl(m, !/^(image|video|audio)/.test(m.type || '')), target: '_blank', rel: 'noopener' }));
+    acts.append(d); (/^(image|video)/.test(m.type || '') ? bub : box).append(acts); box.tabIndex = 0;
     const show = () => { const on = box.classList.contains('show'); document.querySelector('.msg.show')?.classList.remove('show'); if (!on) box.classList.add('show'); };
-    box.onclick = e => { if (!e.target.closest('a,button,video,audio')) show(); };
+    box.onclick = e => { if (e.target.closest('.todo,p a')) return; if (e.target.closest('a')) e.preventDefault(); show(); }; // your own photo or file: first tap offers Open and Delete
     box.onkeydown = e => { if (e.key === 'Enter' && e.target === box) show(); };
   }
   return box;
@@ -181,7 +185,7 @@ $('say').onsubmit = async ev => {
       wordsGone(); picked.shift(); showPicked();
     }
     sent = true;
-  } catch (e) { sayErr(e.message); }
+  } catch (e) { sayErr(/^No connection/.test(e.message) ? "Didn't send. Check your internet and try again." : e.message); }
   sending = false; $('send').disabled = $('files').disabled = false; delete $('send').dataset.p; showPicked();
   await chatPoll(); if (sent) toEnd();
 };
@@ -204,5 +208,7 @@ let beat = 0;
 setInterval(() => { if (!$('app').hidden && ($('chat').open || ++beat % 7 === 0)) chatPoll(); }, 4000);
 
 const invited = location.hash.slice(1).toUpperCase().replace(/[^A-Z0-9]/g, '');
-if (invited) { history.replaceState(null, '', location.pathname); if (!token) code = invited; }
-if (token) { try { events = JSON.parse(get('cache') || '[]'); } catch {} showApp(); refresh(); } else showJoin('', invited ? !get('had') : undefined);
+if (invited) { history.replaceState(null, '', location.pathname); if (!token) { code = invited; set('code', code); } }
+if (token) { try { events = JSON.parse(get('cache') || '[]'); members = JSON.parse(get('people') || '[]'); } catch {} showApp(); refresh(); }
+else if (!installed && !get('skip') && !get('had')) showGet();
+else showJoin();

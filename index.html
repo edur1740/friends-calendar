@@ -8,18 +8,28 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 <link rel="preload" href="display.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
+<div id="get" hidden>
+<div class="getTop"><div class="sheet" aria-hidden="true"><span class="tDay"></span><b class="tNum"></b></div>
+<h1 id="getT"></h1>
+<p id="getWhy"></p></div>
+<div class="getDo">
+<ol id="getSteps"></ol>
+<p id="getCode" hidden>When you open it, it asks for the group code: <b></b></p>
+<button class="big" id="getGo" hidden>Install</button>
+<button id="getSkip"></button></div>
+</div>
 <form id="join" hidden>
-<div class="sheet" aria-hidden="true"><span id="jDay"></span><b id="jNum"></b></div>
+<div class="sheet" aria-hidden="true"><span class="tDay"></span><b class="tNum"></b></div>
 <h1>Friends Calendar</h1>
 <div class="tabs"><button type="button" id="tabUp">Make account</button><button type="button" id="tabIn">Sign in</button></div>
 <label id="codeBox">Group code <input id="code" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
 <label>Your name <input id="name" required maxlength="30" autocomplete="username" spellcheck="false"></label>
 <label><span id="jPass">Password</span> <input id="jPassword" type="password" required maxlength="72"></label>
-<button class="big" id="joinGo">Make account</button>
 <p class="err" id="joinErr" role="alert"></p>
+<button class="big" id="joinGo">Make account</button>
 <p id="joinTip"></p>
 </form>
 <div id="app" hidden>
@@ -34,17 +44,17 @@
 <p id="status" role="status"></p>
 <section><h2 id="dayName"></h2><div id="dayList"></div></section>
 <section id="soonBox"><h2>Coming up</h2><div id="soon"></div></section>
-<footer><p id="who"></p><button id="invite">Copy invite link</button><button id="ownOpen">Account</button></footer>
+<footer><p id="who"></p><button id="invite">Copy invite link</button><button id="getOpen" hidden>Get the app</button><button id="ownOpen">Account</button></footer>
 </main>
-<div id="bar"><button id="chatOpen" hidden><span id="lastFace"></span><span class="peek"><b>Group chat</b><small id="last"></small></span><span id="unread" hidden></span></button><button id="add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Event</button></div>
+<div id="bar"><button id="chatOpen" hidden><span id="lastFace"></span><span class="peek"><b>Group chat</b><small id="last"></small></span><span id="unread" hidden></span></button><button id="add" aria-label="Add event"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg><span>Event</span></button></div>
 </div>
 <dialog id="dlg" aria-labelledby="dlgT"><form id="edit" class="wrap">
 <h2 id="dlgT">New event</h2>
 <label>What <input id="title" required maxlength="100" placeholder="Bowling, movie night, lift"></label>
 <label>Day <input id="day" type="date" required></label>
-<div class="two"><label>Starts <input id="starts" type="time"></label><label>Ends <input id="ends" type="time"></label></div>
-<label>Where <input id="place" maxlength="200"></label>
-<label>Notes <textarea id="notes" maxlength="1000" rows="3"></textarea></label>
+<div class="two"><label>Starts (optional) <input id="starts" type="time"></label><label>Ends (optional) <input id="ends" type="time"></label></div>
+<label>Where (optional) <input id="place" maxlength="200"></label>
+<label>Notes (optional) <textarea id="notes" maxlength="1000" rows="3"></textarea></label>
 <p class="err" id="editErr" role="alert"></p>
 <button id="save" class="big">Save event</button><button type="button" id="cancel">Cancel</button>
 </form></dialog>
@@ -54,13 +64,13 @@
 <form id="claim"><h3>Owner code</h3><p>Got the one-time owner code? It makes this account the owner.</p><label>Owner code <input id="setup" required autocapitalize="characters" autocomplete="off" spellcheck="false"></label><button class="big">Become the owner</button></form>
 <div id="ownTools">
 <section><h3>People</h3><div id="people"></div></section>
-<form id="newCode"><h3>Group code</h3><p>New friends need it to make an account. Changing it does not sign anyone out.</p>
+<form id="newCode"><h3>Group code</h3><p>Friends need this to make an account.</p><b id="codeNow"></b><button type="button" id="ownInvite">Copy invite link</button>
 <label>New code <input id="codeTo" required maxlength="24" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
-<button class="big">Change code</button></form>
+<button class="big">Change code</button><p class="after">Nobody gets signed out when you change it.</p></form>
 </div>
 <form id="newPass"><h3>Change password</h3><input type="text" id="passUser" autocomplete="username" hidden>
-<label>Password now <input id="passOld" type="password" required maxlength="72" autocomplete="current-password"></label>
-<label>New password <input id="passNew" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+<label>Current password <input id="passOld" type="password" required maxlength="72" autocomplete="current-password"></label>
+<label>New password (8 or more characters) <input id="passNew" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
 <button class="big">Change password</button></form>
 <button id="ownOut">Sign out</button>
 </div></dialog>
@@ -73,8 +83,9 @@
 <div class="sayRow"><label id="pick"><span class="sr">Add photos, videos or files</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg><input id="files" type="file" multiple></label>
 <textarea id="text" rows="1" maxlength="2000" placeholder="Message" aria-label="Message"></textarea><button id="send" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7"/></svg></button></div>
 </div></form></dialog>
-<script src="app.js?v=11"></script>
-<script src="account.js?v=11"></script>
-<script src="chat.js?v=11"></script>
+<script src="app.js?v=13"></script>
+<script src="account.js?v=13"></script>
+<script src="install.js?v=13"></script>
+<script src="chat.js?v=13"></script>
 </body>
 </html>
