@@ -81,7 +81,6 @@ function draw() {
   const today = iso(new Date()), y = view.getFullYear(), m = view.getMonth();
   $('month').textContent = view.toLocaleDateString([], { month: 'long' }); $('year').textContent = y;
   paint(MONTHS[m]);
-  showMeme(m);
   const cells = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => el('span', d));
   for (let i = 0; i < view.getDay(); i++) cells.push(el('span'));
   for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) {
@@ -93,7 +92,7 @@ function draw() {
     cells.push(b);
   }
   $('grid').replaceChildren(...cells);
-  $('dayName').textContent = longDay(sel);
+  $('dayName').textContent = longDay(sel); showMeme(sel);
   const fill = (id, list, none, showDay) => $(id).replaceChildren(...(list.length ? list.map(e => card(e, showDay)) : [el('p', none)]));
   fill('dayList', events.filter(e => e.day === sel), 'Nothing planned.');
   fill('soon', events.filter(e => e.day >= today && e.day !== sel).slice(0, 10), 'Nothing else coming up.', true);
@@ -138,7 +137,13 @@ $('invite').onclick = async () => {
   const link = location.origin + location.pathname + '#' + code;
   try { await navigator.clipboard.writeText(link); $('invite').textContent = 'Copied. Send it to a friend'; } catch { $('invite').textContent = link; }
 };
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('app').hidden) refresh(); });
+let lastDay = iso(new Date());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || $('app').hidden) return;
+  const t = iso(new Date());
+  if (t !== lastDay) { lastDay = t; if (!$('dlg').open) $('now').click(); }
+  refresh();
+});
 // skipped while a delete is waiting for its second tap
 setInterval(() => { if (!document.hidden && !$('app').hidden && !$('dlg').open && !document.querySelector('[data-sure]')) refresh(); }, 30000);
 
