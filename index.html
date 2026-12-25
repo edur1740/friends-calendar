@@ -8,17 +8,19 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 <link rel="preload" href="display.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <form id="join" hidden>
 <div class="sheet" aria-hidden="true"><span id="jDay"></span><b id="jNum"></b></div>
 <h1>Friends Calendar</h1>
-<label>Group code <input id="code" required autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
-<label>Your name <input id="name" required maxlength="30" autocomplete="given-name"></label>
-<button class="big">Open calendar</button>
+<div class="tabs"><button type="button" id="tabUp">Make account</button><button type="button" id="tabIn">Sign in</button></div>
+<label id="codeBox">Group code <input id="code" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+<label>Your name <input id="name" required maxlength="30" autocomplete="username" spellcheck="false"></label>
+<label><span id="jPass">Password</span> <input id="jPassword" type="password" required maxlength="72"></label>
+<button class="big" id="joinGo">Make account</button>
 <p class="err" id="joinErr" role="alert"></p>
-<p>Use the same name every time so your events stay yours.</p>
+<p id="joinTip"></p>
 </form>
 <div id="app" hidden>
 <header>
@@ -32,7 +34,7 @@
 <p id="status" role="status"></p>
 <section><h2 id="dayName"></h2><div id="dayList"></div></section>
 <section id="soonBox"><h2>Coming up</h2><div id="soon"></div></section>
-<footer><p id="who"></p><button id="invite">Copy invite link</button><button id="leave">Change name or code</button></footer>
+<footer><p id="who"></p><button id="invite">Copy invite link</button><button id="ownOpen">Account</button></footer>
 </main>
 <div id="bar"><button id="chatOpen" hidden><span id="lastFace"></span><span class="peek"><b>Group chat</b><small id="last"></small></span><span id="unread" hidden></span></button><button id="add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Event</button></div>
 </div>
@@ -46,6 +48,22 @@
 <p class="err" id="editErr" role="alert"></p>
 <button id="save" class="big">Save event</button><button type="button" id="cancel">Cancel</button>
 </form></dialog>
+<dialog id="own" aria-labelledby="ownT"><div class="wrap">
+<div class="ownTop"><h2 id="ownT"></h2><button type="button" id="ownClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+<p class="err" id="ownErr" role="alert"></p>
+<form id="claim"><h3>Owner code</h3><p>Got the one-time owner code? It makes this account the owner.</p><label>Owner code <input id="setup" required autocapitalize="characters" autocomplete="off" spellcheck="false"></label><button class="big">Become the owner</button></form>
+<div id="ownTools">
+<section><h3>People</h3><div id="people"></div></section>
+<form id="newCode"><h3>Group code</h3><p>New friends need it to make an account. Changing it does not sign anyone out.</p>
+<label>New code <input id="codeTo" required maxlength="24" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+<button class="big">Change code</button></form>
+</div>
+<form id="newPass"><h3>Change password</h3><input type="text" id="passUser" autocomplete="username" hidden>
+<label>Password now <input id="passOld" type="password" required maxlength="72" autocomplete="current-password"></label>
+<label>New password <input id="passNew" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+<button class="big">Change password</button></form>
+<button id="ownOut">Sign out</button>
+</div></dialog>
 <dialog id="chat" aria-labelledby="chatT">
 <div class="chatTop"><div class="wrap"><button id="chatClose" aria-label="Back to the calendar"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><h2 id="chatT">Group chat</h2><div id="crew" class="faces" role="img"></div></div></div>
 <div id="msgs" tabindex="0" role="log" aria-label="Messages"><div class="wrap" id="msgList"></div></div>
@@ -55,7 +73,8 @@
 <div class="sayRow"><label id="pick"><span class="sr">Add photos, videos or files</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg><input id="files" type="file" multiple></label>
 <textarea id="text" rows="1" maxlength="2000" placeholder="Message" aria-label="Message"></textarea><button id="send" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7"/></svg></button></div>
 </div></form></dialog>
-<script src="app.js?v=10"></script>
-<script src="chat.js?v=10"></script>
+<script src="app.js?v=11"></script>
+<script src="account.js?v=11"></script>
+<script src="chat.js?v=11"></script>
 </body>
 </html>

@@ -11,30 +11,38 @@ const clock = t => new Date('2000-01-01T' + t).toLocaleTimeString([], { hour: 'n
 const el = (tag, text, props) => Object.assign(document.createElement(tag), { textContent: text ?? '' }, props);
 const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 
-let code = get('code'), me = get('name'), events = [], editing = null, sel = iso(new Date()), view = new Date(), seq = 0;
+let code = get('code'), me = get('name'), token = get('token'), boss = false, claim = false, events = [], editing = null, sel = iso(new Date()), view = new Date(), seq = 0;
 view.setDate(1);
 
 const WORDS = { 'wrong code': 'That group code is not right.', 'bad name': 'Type a name, up to 30 letters.', 'not yours': 'Only the person who added an event can change it.',
   'event gone': 'That event was deleted.', 'calendar full': 'The calendar is full. Delete some old events first.',
   'not your message': 'Only the person who sent a message can delete it.', 'bad message': 'That message could not be sent.', 'slow down': 'Too many messages at once. Wait a few seconds.',
+  'blocked': 'The owner removed your account from this calendar.', 'signed out': 'You are signed out. Sign in again.', 'not owner': 'Only the owner can do that.',
+  'bad code': 'Use 4 to 24 letters and numbers.', 'code taken': 'Another group already uses that code. Pick a different one.', 'no such person': 'That account is gone.',
+  'wrong password': 'That name and password do not match.', 'wrong old': 'That is not your password now.', 'short password': 'Use at least 8 characters.', 'name taken': 'Someone already has that name. Pick another, or sign in if it is you.',
+  'wrong setup': 'That owner code is not right, or it was already used.', 'too many tries': 'Too many wrong tries. Wait 10 minutes and try again.', 'group full': 'This group has no room for more accounts.',
   'files full': 'The chat is out of file space. Delete some old photos or videos first.' };
-async function rpc(fn, args) {
+// signing in and up work without a token; everything else needs one
+const rpc = (fn, args) => call(fn, { p_token: token, ...args });
+async function call(fn, args) {
   let r;
   try {
-    r = await fetch(URL_ + fn, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_code: code, ...args }) });
+    r = await fetch(URL_ + fn, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
   } catch { throw new Error('No connection. Check your internet and try again.'); }
   const body = await r.text(), data = body ? JSON.parse(body) : null;
   if (!r.ok) throw Object.assign(new Error(WORDS[data?.message] || 'Something went wrong. Try again.'), { why: data?.message });
+  if (data?.error) throw Object.assign(new Error(WORDS[data.error] || 'Something went wrong. Try again.'), { why: data.error });
   return data;
 }
 async function load(force) {
   const n = ++seq, data = await rpc('fc_load', {});
   if (n !== seq) return;
   $('status').textContent = '';
-  const text = JSON.stringify(data);
-  if (text !== JSON.stringify(events) || force) { events = data; set('cache', text); draw(); }
+  const who = data.me, was = me + boss + claim; me = who.name; boss = who.owner; claim = who.claim; code = who.code; set('name', me); set('code', code);
+  const text = JSON.stringify(data.events);
+  if (text !== JSON.stringify(events) || was !== me + boss + claim || force) { events = data.events; set('cache', text); draw(); }
 }
-const refresh = () => load().catch(e => { if (e.why === 'wrong code') showJoin(e.message); else $('status').textContent = e.message + ' Showing the last saved copy.'; });
+const refresh = () => load().catch(e => { if (['signed out', 'blocked'].includes(e.why)) kicked(e); else $('status').textContent = e.message + ' Showing the last saved copy.'; });
 
 const MONTHS = ['#9ad7ff', '#ff8fb1', '#7fe0a0', '#c9b6ff', '#ffd23f', '#5fd3c6', '#ff7a66', '#ffb02e', '#b5d24a', '#ff8a3d', '#e0ab86', '#ff5a5f'];
 const PEOPLE = ['#ffd23f', '#9ad7ff', '#ff8fb1', '#7fe0a0', '#c9b6ff', '#ff8a3d', '#5fd3c6', '#b5d24a', '#ff7a66', '#86a8ff', '#f0a3f5', '#e0ab86', '#d6dde4'];
@@ -60,13 +68,14 @@ function card(e) {
   const mine = myAnswer(e), row = el('div', '', { className: 'rsvp' });
   for (const [a, label] of [['yes', 'Going'], ['maybe', 'Maybe'], ['no', "Can't"]]) {
     const b = el('button', label); b.setAttribute('aria-pressed', mine === a);
-    b.onclick = () => act(b, 'fc_rsvp', { p_name: me, p_id: e.id, p_answer: mine === a ? null : a });
+    b.onclick = () => act(b, 'fc_rsvp', { p_id: e.id, p_answer: mine === a ? null : a });
     row.append(b);
   }
   box.append(row);
-  if (same(e.by, me)) {
+  if (e.by && (boss || same(e.by, me))) {
+    if (!same(e.by, me)) box.append(el('p', 'Added by ' + e.by, { className: 'by' }));
     const own = el('div', '', { className: 'own' }), d = el('button', 'Delete');
-    d.onclick = () => { if (d.dataset.sure) act(d, 'fc_delete', { p_name: me, p_id: e.id }); else { d.dataset.sure = 1; d.textContent = 'Tap again to delete'; } };
+    d.onclick = () => { if (d.dataset.sure) act(d, 'fc_delete', { p_id: e.id }); else { d.dataset.sure = 1; d.textContent = 'Tap again to delete'; } };
     own.append(el('button', 'Edit', { onclick: () => open_(e) }), d); box.append(own);
   } else box.append(el('p', 'Added by ' + e.by, { className: 'by' }));
   return box;
@@ -108,25 +117,45 @@ function draw() {
   const fill = (id, list, none, make) => $(id).replaceChildren(...(list.length ? list.map(make) : [el('p', none, { className: 'none' })]));
   fill('dayList', events.filter(e => e.day === sel), 'Nothing planned yet.', card);
   fill('soon', events.filter(e => e.day >= today && e.day !== sel).slice(0, 10), 'Nothing else coming up.', soonRow);
-  $('who').textContent = 'You are ' + me + '.';
+  $('who').textContent = 'You are ' + me + (boss ? ', the owner.' : '.'); $('ownOpen').textContent = boss ? 'Account and owner controls' : 'Account';
 }
 function open_(e) {
   editing = e?.id ?? null;
   for (const k of ['title', 'starts', 'ends', 'place', 'notes']) $(k).value = e?.[k] ?? '';
   $('dlgT').textContent = e ? 'Edit event' : 'New event'; $('day').value = e?.day ?? sel; $('editErr').textContent = ''; $('dlg').showModal();
 }
-function showJoin(msg = '') {
+let making = false;
+function joinMode(up) {
+  making = up; $('codeBox').hidden = !up; $('code').required = up; $('jPassword').value = '';
+  $('tabUp').setAttribute('aria-pressed', up); $('tabIn').setAttribute('aria-pressed', !up);
+  $('jPass').textContent = up ? 'Make a password (8 or more characters)' : 'Password';
+  $('jPassword').autocomplete = up ? 'new-password' : 'current-password'; $('jPassword').minLength = up ? 8 : 0;
+  $('joinGo').textContent = up ? 'Make account' : 'Sign in';
+  $('joinTip').textContent = up ? 'Your friends will see your name. Use a password you do not use anywhere else.' : 'Forgot your password? Ask the owner to reset it.';
+}
+function showJoin(msg = '', up = !get('had')) {
   const t = new Date(); paint(MONTHS[t.getMonth()]); $('jNum').textContent = t.getDate(); $('jDay').textContent = t.toLocaleDateString([], { month: 'long' });
-  $('app').hidden = true; $('join').hidden = false; $('code').value = code; $('name').value = me; $('joinErr').textContent = msg;
+  $('app').hidden = true; $('join').hidden = false; $('code').value = code; $('name').value = me; joinMode(up); $('joinErr').textContent = msg;
+}
+// signed out, or the owner removed this account
+function kicked(e) {
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  token = ''; set('token', ''); events = []; set('cache', '[]'); showJoin(e.message);
 }
 function showApp() { $('join').hidden = true; $('app').hidden = false; draw(); chatStart(); }
 
+$('tabUp').onclick = () => { $('joinErr').textContent = ''; joinMode(true); };
+$('tabIn').onclick = () => { $('joinErr').textContent = ''; joinMode(false); };
 $('join').onsubmit = async ev => {
   ev.preventDefault();
-  code = $('code').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); me = $('name').value.trim().replace(/\s+/g, ' ');
-  if (!me) return $('joinErr').textContent = WORDS['bad name'];
-  $('joinErr').textContent = 'Opening…';
-  try { await load(); set('code', code); set('name', me); showApp(); } catch (e) { $('joinErr').textContent = e.message; }
+  const n = $('name').value.trim().replace(/\s+/g, ' '), pw = $('jPassword').value;
+  if (!n) return $('joinErr').textContent = WORDS['bad name'];
+  $('joinErr').textContent = ''; $('joinGo').disabled = true;
+  try {
+    const r = await (making ? call('fc_signup', { p_code: $('code').value, p_name: n, p_password: pw }) : call('fc_signin', { p_name: n, p_password: pw }));
+    token = r.token; set('token', token); set('had', '1'); $('jPassword').value = ''; await load(true); showApp();
+  } catch (e) { $('joinErr').textContent = e.message; }
+  $('joinGo').disabled = false;
 };
 $('edit').onsubmit = async ev => {
   ev.preventDefault();
@@ -134,7 +163,7 @@ $('edit').onsubmit = async ev => {
   if (!v('title')) return $('editErr').textContent = 'Say what the event is.';
   $('save').disabled = true;
   try {
-    await rpc('fc_save', { p_name: me, p_id: editing, p_title: v('title'), p_day: v('day'), p_starts: v('starts') || null, p_ends: v('ends') || null, p_place: v('place'), p_notes: v('notes') });
+    await rpc('fc_save', { p_id: editing, p_title: v('title'), p_day: v('day'), p_starts: v('starts') || null, p_ends: v('ends') || null, p_place: v('place'), p_notes: v('notes') });
     sel = v('day'); view = date(sel); view.setDate(1); $('dlg').close(); await refresh();
   } catch (e) { $('editErr').textContent = e.message; }
   $('save').disabled = false;
@@ -144,7 +173,6 @@ $('add').onclick = () => open_();
 $('prev').onclick = () => { view.setMonth(view.getMonth() - 1); draw(); };
 $('next').onclick = () => { view.setMonth(view.getMonth() + 1); draw(); };
 $('now').onclick = () => { sel = iso(new Date()); view = date(sel); view.setDate(1); draw(); };
-$('leave').onclick = () => showJoin();
 $('invite').onclick = async () => {
   const link = location.origin + location.pathname + '#' + code;
   try { await navigator.clipboard.writeText(link); $('invite').textContent = 'Copied. Send it to a friend'; } catch { $('invite').textContent = link; }
@@ -157,4 +185,4 @@ document.addEventListener('visibilitychange', () => {
   refresh(); chatPoll();
 });
 // skipped while a delete is waiting for its second tap
-setInterval(() => { if (!document.hidden && !$('app').hidden && !$('dlg').open && !$('chat').open && !document.querySelector('[data-sure]')) refresh(); }, 30000);
+setInterval(() => { if (!document.hidden && !$('app').hidden && !$('dlg').open && !$('chat').open && !$('own').open && !document.querySelector('[data-sure]')) refresh(); }, 30000);

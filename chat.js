@@ -9,32 +9,33 @@ const toEnd = () => { $('msgs').scrollTop = $('msgs').scrollHeight; };
 
 // stay on the newest message while photos and videos load in, unless the reader scrolled up
 let stuck = true;
-$('msgs').addEventListener('scroll', () => { stuck = atEnd(); });
+let top_ = 0;
+$('msgs').addEventListener('scroll', () => { const t = $('msgs').scrollTop; if (atEnd()) stuck = true; else if (t < top_) stuck = false; top_ = t; });
 new ResizeObserver(() => { if (stuck) toEnd(); }).observe($('msgList'));
 
 function chatStart() {
-  if (chatCode !== code || chatMe !== me) {
-    msgs = new Map(); rev = newest = 0; chatCode = code; chatMe = me; seen = Number(get('seen-' + code)) || 0;
+  if (chatCode !== code || chatMe !== me + boss) {
+    msgs = new Map(); rev = newest = 0; chatCode = code; chatMe = me + boss; seen = Number(get('seen-' + code)) || 0;
     $('msgList').replaceChildren(nobody()); showUnread();
   }
   chatPoll();
 }
 async function chatPoll() {
-  if (polling || !chatCode || document.hidden) return;
+  if (polling || !chatCode || !token || document.hidden) return;
   polling = true;
   const c = chatCode, first = !rev;
   try {
     const d = await rpc('fc_chat', { p_after: rev });
     if (c === chatCode) {
       $('chatOpen').hidden = false; // stays hidden until the chat's tables exist
-      const stick = first || atEnd();
+      const stick = first || stuck;
       rev = d.rev; for (const m of d.list) { put(m); if (!first) msgs.get(m.id)?.node.classList.add('new'); }
       if (d.list.length) { tidy(); if (stick) toEnd(); }
       if (first && !get('seen-' + c)) markSeen(); // someone new does not start with old messages as unread
       if ($('chat').open) markSeen(); else showUnread();
       if ($('sayErr').dataset.poll) sayErr('');
     }
-  } catch (e) { if ($('chat').open) sayErr(e.message, true); }
+  } catch (e) { if (['signed out', 'blocked'].includes(e.why)) { if (!$('app').hidden) kicked(e); } else if ($('chat').open) sayErr(e.message, true); }
   polling = false;
 }
 function sayErr(t, poll) { $('sayErr').textContent = t; if (poll) $('sayErr').dataset.poll = 1; else delete $('sayErr').dataset.poll; }
@@ -80,6 +81,7 @@ function bubble(m, at) {
   box.dataset.id = m.id;
   box.style.setProperty('--c', tint(m.by));
   if (!mine) { box.append(face(m.by)); head.append(el('strong', m.by)); }
+  if (m.owner) head.append(el('span', 'Owner', { className: 'tag' }));
   head.append(el('time', time(at))); box.append(head, bub);
   if (m.file) bub.append(media(m));
   else if (/^(\p{Extended_Pictographic}|\p{Emoji_Component}(?<![\d#*])|\s){1,12}$/u.test(m.text)) box.classList.add('jumbo');
@@ -88,14 +90,14 @@ function bubble(m, at) {
     for (const part of m.text.split(/(https?:\/\/[^\s<>"]+)/)) p.append(/^https?:\/\//.test(part) ? el('a', part, { href: part, target: '_blank', rel: 'noopener noreferrer' }) : part);
     bub.append(p);
   }
-  if (mine) {
-    if (m.file) box.classList.add('hasFile');
+  if (mine || boss) {
+    if (m.file && mine) box.classList.add('hasFile');
     const d = el('button', 'Delete', { className: 'del' });
     d.onclick = async () => {
       if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = 'Tap again to delete'; setTimeout(() => { delete d.dataset.sure; d.textContent = 'Delete'; }, 4000); return; }
       d.disabled = true;
       try {
-        await rpc('fc_unsay', { p_name: me, p_id: m.id });
+        await rpc('fc_unsay', { p_id: m.id });
         put({ id: m.id, gone: true }); tidy();
         if (m.file) fetch(STORE + 'fc-files/' + m.file, { method: 'DELETE', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY } }).catch(() => {});
       } catch (e) { d.disabled = false; sayErr(e.message); }
@@ -169,13 +171,13 @@ $('say').onsubmit = async ev => {
   let words = text, sent = false;
   const wordsGone = () => { words = ''; if (box.value.trim() === text) { box.value = ''; grow(); } };
   try {
-    if (!picked.length) { await rpc('fc_say', { p_name: me, p_text: words }); wordsGone(); }
+    if (!picked.length) { await rpc('fc_say', { p_text: words }); wordsGone(); }
     while (picked.length) {
       const f = await shrink(picked[0]), type = f.type || 'application/octet-stream';
       $('send').dataset.p = '0%';
-      const path = await rpc('fc_ticket', { p_name: me });
+      const path = await rpc('fc_ticket', {});
       await upload(path, f, type, n => { $('send').dataset.p = n + '%'; });
-      await rpc('fc_say', { p_name: me, p_text: words, p_file: path, p_file_name: f.name.slice(0, 200), p_file_type: type.slice(0, 100) });
+      await rpc('fc_say', { p_text: words, p_file: path, p_file_name: f.name.slice(0, 200), p_file_type: type.slice(0, 100) });
       wordsGone(); picked.shift(); showPicked();
     }
     sent = true;
@@ -196,13 +198,11 @@ $('chatOpen').onclick = () => { $('chat').showModal(); fit(); toEnd(); markSeen(
 $('chatClose').onclick = () => $('chat').close();
 // iPhones slide the page under the keyboard instead of resizing it
 const vv = window.visualViewport;
-function fit() { if (!vv || !$('chat').open) return; const stick = atEnd(); $('chat').style.height = vv.height + 'px'; $('chat').style.top = vv.offsetTop + 'px'; if (stick) toEnd(); }
+function fit() { if (!vv || !$('chat').open) return; const stick = stuck; $('chat').style.height = vv.height + 'px'; $('chat').style.top = vv.offsetTop + 'px'; if (stick) toEnd(); }
 vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
 let beat = 0;
 setInterval(() => { if (!$('app').hidden && ($('chat').open || ++beat % 7 === 0)) chatPoll(); }, 4000);
 
 const invited = location.hash.slice(1).toUpperCase().replace(/[^A-Z0-9]/g, '');
-if (invited) { history.replaceState(null, '', location.pathname); if (invited !== code) { code = invited; showJoin(); } }
-if ($('join').hidden) {
-  if (code && me) { try { events = JSON.parse(get('cache') || '[]'); } catch {} showApp(); refresh(); } else showJoin();
-}
+if (invited) { history.replaceState(null, '', location.pathname); if (!token) code = invited; }
+if (token) { try { events = JSON.parse(get('cache') || '[]'); } catch {} showApp(); refresh(); } else showJoin('', invited ? !get('had') : undefined);

@@ -23,7 +23,7 @@ svg{fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-lin
 
 header{background:var(--m);color:var(--ink)}
 #app>header{padding:20px 0 18px;border-radius:0 0 34px 34px;transition:background .3s}
-header :focus-visible,#join :focus-visible,#dlg :focus-visible{outline-color:var(--ink)}
+header :focus-visible,#join :focus-visible,#dlg :focus-visible,#own :focus-visible{outline-color:var(--ink)}
 .top{display:flex;align-items:end;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .top h1{flex:1 0 100%}
 h1 span{display:block}
@@ -80,7 +80,7 @@ footer{margin-top:52px;display:flex;flex-wrap:wrap;gap:0 22px}footer p{width:100
 #add{background:var(--m);color:var(--ink);display:flex;align-items:center;gap:6px;padding:0 20px 0 14px;font:400 17px/1 Display,Impact,sans-serif}
 @media(prefers-color-scheme:dark){#chatOpen{background:#443650}}
 
-#join,#dlg{background:var(--m);color:var(--ink)}
+#join,#dlg,#own{background:var(--m);color:var(--ink)}
 #join{min-height:100dvh;padding:32px max(22px,calc(50vw - 230px))}
 #join h1{font-size:clamp(38px,12vw,60px);margin:30px 0 22px}
 .sheet{background:#fff;width:160px;rotate:-6deg;margin-left:6px;text-align:center;font-family:Display,Impact,sans-serif;border-radius:28px;overflow:hidden;box-shadow:0 14px 0 #1b142026}
@@ -91,7 +91,7 @@ input::placeholder,textarea::placeholder{color:#6d6273}
 #code{text-transform:uppercase}
 dialog{border:0;padding:24px 0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0}
 dialog[open]{animation:rise .28s cubic-bezier(.2,.8,.2,1)}
-#dlg h2{font-size:42px;margin-bottom:20px}
+#dlg h2,#own h2{font-size:42px;margin-bottom:20px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #cancel{display:block;margin:8px auto}
 
@@ -126,7 +126,7 @@ dialog[open]{animation:rise .28s cubic-bezier(.2,.8,.2,1)}
 .mine .file b{background:var(--c)}
 .msg .del{background:none;min-height:34px;padding:0 6px;font-size:14px;color:var(--quiet);text-decoration:underline;text-underline-offset:3px}
 .msg .del[data-sure]{background:#d3121f;color:#fff;padding:0 14px;text-decoration:none}
-.mine:not(.show):not(.hasFile) .del{display:none}
+.msg:not(.show):not(.hasFile) .del{display:none}
 .msg.new{animation:pop .35s var(--spring);transform-origin:0 100%}.msg.mine.new{transform-origin:100% 100%}
 #say{padding:8px 0 calc(12px + env(safe-area-inset-bottom))}
 #say .wrap{padding-inline:12px}
@@ -151,3 +151,15 @@ dialog[open]{animation:rise .28s cubic-bezier(.2,.8,.2,1)}
 @keyframes rise{from{translate:0 40px;opacity:0}}
 @media(min-width:760px){#grid button{min-height:72px;font-size:25px}.top{flex-wrap:nowrap}.top h1{flex:1}nav{width:auto}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}button:active{scale:none}}
+.tag{background:var(--fg);color:var(--bg);border-radius:9px;padding:1px 8px;font-size:13px;font-weight:600}
+.ownTop{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}#own h2{margin:0}
+#ownClose{background:#ffffff66;width:48px;border-radius:50%;padding:0;display:grid;place-items:center}
+#own h3{font-size:25px}#own p{margin:6px 0 14px}#own .err{background:var(--ink);color:#fff;border-radius:18px;padding:12px 16px}
+#own form,#own section{margin:0 0 40px}.person{display:grid;grid-template-columns:44px 1fr;gap:4px 12px;align-items:center;margin-top:16px}.person span{font-weight:600;font-size:19px;overflow-wrap:anywhere}
+.acts,.person .temp{grid-column:2}.acts{display:flex;flex-wrap:wrap;gap:6px}#own .temp{background:#fff;border-radius:16px;padding:12px 14px;margin:6px 0 0}.temp b{font-size:20px;user-select:all}
+.person .face{width:40px;height:40px;font-size:17px;box-shadow:0 0 0 3px #fff}.person.out .face{opacity:.5}
+.person button{background:#ffffff80;border-radius:24px;flex:none}.person [data-sure]{background:var(--ink);color:#fff}
+#ownOut{background:none;padding:0;margin:30px 0 20px;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#ffffff4d;border-radius:28px;padding:4px;margin-bottom:20px}
+.tabs button{background:none;border-radius:24px}.tabs [aria-pressed=true]{background:#fff}
+#own h3{margin-bottom:12px}#own h3+p{margin-top:-6px}
