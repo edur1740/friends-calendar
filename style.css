@@ -68,3 +68,7 @@ dialog h2{font-size:42px;margin-bottom:20px}
 #cancel{display:block;margin:8px auto}
 @media(min-width:760px){#grid button{min-height:72px;font-size:26px}.ev{grid-template-columns:110px minmax(0,1fr)}#add{inset:auto auto 24px 50%;translate:-50%;width:320px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}button:active{transform:none}}
+#meme{display:grid;grid-template-columns:112px minmax(0,1fr);gap:16px;align-items:center;margin:16px 0 4px}
+#memeArt{width:100%;display:block;overflow:visible}
+#memeTop{display:block;font-weight:600}
+#memeEnd{display:block;font:400 21px/1.12 Display,Impact,sans-serif;margin-top:6px}

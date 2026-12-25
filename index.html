@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 <link rel="preload" href="display.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <form id="join" hidden>
@@ -26,6 +26,7 @@
 <div class="top"><h1><span id="month"></span> <span id="year"></span></h1>
 <nav><button id="now">Today</button><button id="prev" aria-label="Previous month"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><button id="next" aria-label="Next month"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></nav></div>
 <div id="grid"></div>
+<figure id="meme"><svg id="memeArt" viewBox="0 0 128 128" aria-hidden="true"></svg><figcaption><span id="memeTop"></span><b id="memeEnd"></b></figcaption></figure>
 </div>
 </header>
 <main class="wrap">
@@ -46,6 +47,7 @@
 <p class="err" id="editErr" role="alert"></p>
 <button id="save" class="big">Save event</button><button type="button" id="cancel">Cancel</button>
 </form></dialog>
-<script src="app.js?v=3"></script>
+<script src="memes.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

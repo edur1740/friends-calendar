@@ -81,6 +81,7 @@ function draw() {
   const today = iso(new Date()), y = view.getFullYear(), m = view.getMonth();
   $('month').textContent = view.toLocaleDateString([], { month: 'long' }); $('year').textContent = y;
   paint(MONTHS[m]);
+  const [top, end, art] = MEMES[m]; $('memeTop').textContent = top; $('memeEnd').textContent = end; $('memeArt').innerHTML = art;
   const cells = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => el('span', d));
   for (let i = 0; i < view.getDay(); i++) cells.push(el('span'));
   for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) {
