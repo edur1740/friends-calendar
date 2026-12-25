@@ -92,7 +92,7 @@ function draw() {
     cells.push(b);
   }
   $('grid').replaceChildren(...cells);
-  $('dayName').textContent = longDay(sel); showMeme(sel);
+  $('dayName').textContent = longDay(sel);
   const fill = (id, list, none, showDay) => $(id).replaceChildren(...(list.length ? list.map(e => card(e, showDay)) : [el('p', none)]));
   fill('dayList', events.filter(e => e.day === sel), 'Nothing planned.');
   fill('soon', events.filter(e => e.day >= today && e.day !== sel).slice(0, 10), 'Nothing else coming up.', true);
