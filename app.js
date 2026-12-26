@@ -44,7 +44,12 @@ async function load(force) {
 }
 const refresh = () => load().catch(e => { if (['signed out', 'blocked'].includes(e.why)) kicked(e); else $('status').textContent = e.message + ' Showing the last saved copy.'; });
 
-const MONTHS = ['#9ad7ff', '#ff8fb1', '#7fe0a0', '#c9b6ff', '#ffd23f', '#5fd3c6', '#ff7a66', '#ffb02e', '#b5d24a', '#ff8a3d', '#e0ab86', '#ff5a5f'];
+// four colours a month: the top, the chat, the buttons, the account page
+const MONTHS = [
+  ['#9ad7ff', '#ffd23f', '#ff8fb1', '#c9b6ff'], ['#ff8fb1', '#9ad7ff', '#ffd23f', '#b5d24a'], ['#7fe0a0', '#ffd23f', '#ff9a56', '#c9b6ff'],
+  ['#c9b6ff', '#7fe0a0', '#ffd23f', '#ff9a56'], ['#ffd23f', '#ff8fb1', '#7fe0a0', '#9ad7ff'], ['#5fd3c6', '#ffd23f', '#ff8a76', '#c9b6ff'],
+  ['#ff7a66', '#9ad7ff', '#ffd23f', '#7fe0a0'], ['#ffb02e', '#5fd3c6', '#ff8fb1', '#c9b6ff'], ['#b5d24a', '#c9b6ff', '#ff9a56', '#9ad7ff'],
+  ['#ff8a3d', '#c9b6ff', '#b5d24a', '#ffd23f'], ['#e0ab86', '#5fd3c6', '#ffd23f', '#ff9a56'], ['#ff5a5f', '#5aa9ff', '#ffd23f', '#7fe0a0']];
 const PEOPLE = ['#ffd23f', '#9ad7ff', '#ff8fb1', '#7fe0a0', '#c9b6ff', '#ff8a3d', '#45c9ba', '#b5d24a', '#7f9dff', '#ef7fe6', '#e0ab86', '#d3dae2'];
 // Everyone gets their own colour, handed out in the order accounts were made, so it never changes and every phone agrees.
 let colours = new Map(), members = [];
@@ -68,7 +73,7 @@ const said = (e, a) => Object.keys(e.going).filter(p => e.going[p] === a);
 const myAnswer = e => Object.entries(e.going).find(([p]) => same(p, me))?.[1];
 
 function card(e) {
-  const box = el('article', '', { className: 'ev' });
+  const box = el('article', '', { className: 'ev' }); box.dataset.who = e.by; box.style.setProperty('--c', tint(e.by));
   box.append(el('p', e.starts ? clock(e.starts) + (e.ends ? ' to ' + clock(e.ends) : '') : 'All day', { className: 'when' }), el('h3', e.title));
   if (e.place) box.append(el('p', e.place, { className: 'place' }));
   if (e.notes) box.append(el('p', e.notes));
@@ -97,7 +102,7 @@ function card(e) {
 // a line under "Coming up": tap it to open that day
 function soonRow(e) {
   const b = el('button', '', { className: 'soon' }), d = date(e.day), tile = el('span', '', { className: 'tile' }), info = el('span', '', { className: 'info' }), f = el('span', '', { className: 'faces' });
-  tile.style.setProperty('--m', MONTHS[d.getMonth()]);
+  tile.dataset.who = e.by; tile.style.setProperty('--c', tint(e.by));
   tile.append(el('small', d.toLocaleDateString([], { month: 'short' })), el('b', d.getDate()));
   info.append(el('strong', e.title), el('small', d.toLocaleDateString([], { weekday: 'long' }) + (e.starts ? ', ' + clock(e.starts) : '')));
   const yes = said(e, 'yes'); f.append(...yes.slice(0, 3).map(p => face(p))); if (yes.length > 3) f.append(el('b', '+' + (yes.length - 3), { className: 'face more' }));
@@ -110,7 +115,7 @@ async function act(btn, fn, args) {
   btn.disabled = true;
   try { await rpc(fn, args); await load(true); } catch (e) { btn.disabled = false; $('status').textContent = e.message; if (e.why === 'event gone') refresh(); }
 }
-function paint(c) { document.documentElement.style.setProperty('--m', c); document.querySelector('[name=theme-color]').content = c; }
+function paint(c) { ['--m', '--m2', '--m3', '--m4'].forEach((k, i) => document.documentElement.style.setProperty(k, c[i])); document.querySelector('[name=theme-color]').content = c[0]; }
 function draw() {
   roster();
   const today = iso(new Date()), y = view.getFullYear(), m = view.getMonth();
@@ -122,7 +127,9 @@ function draw() {
     const s = iso(new Date(y, m, d)), on = events.filter(e => e.day === s), n = on.length;
     const b = el('button', d, { className: (s === today ? 'today ' : s < today ? 'past ' : '') + (n ? 'has ' : '') + (s === sel ? 'on' : '') });
     if (n) { const i = el('i'); const who = [...new Set(on.flatMap(e => said(e, 'yes')))].slice(0, 4);
-      i.append(...(who.length ? who : ['']).map(p => { const u = el('u'); if (p) u.style.background = tint(p); return u; })); b.append(i); }
+      i.append(...(who.length ? who : ['']).map(p => { const u = el('u'); if (p) u.style.background = tint(p); return u; })); b.append(i);
+      // an event day wears the colour of whoever added it, or a stripe each if several people did
+      const by = [...new Set(on.map(e => tint(e.by)))].slice(0, 3); b.style.setProperty('--day', `linear-gradient(100deg, ${by.map((c, k) => `${c} ${k * 100 / by.length}% ${(k + 1) * 100 / by.length}%`).join(', ')})`); }
     b.setAttribute('aria-label', longDay(s) + (n ? ', ' + n + (n > 1 ? ' events' : ' event') : ''));
     b.onclick = () => { sel = s; draw(); if (n) reveal(); };
     cells.push(b);
@@ -148,7 +155,7 @@ let making = false;
 function joinMode(up) {
   making = up; $('codeBox').hidden = !up; $('code').required = up; $('jPassword').value = ''; $('jPassword').removeAttribute('aria-invalid');
   $('tabUp').setAttribute('aria-pressed', up); $('tabIn').setAttribute('aria-pressed', !up);
-  $('jPass').textContent = up ? 'Make a password (8 or more characters)' : 'Password';
+  $('jPass').textContent = up ? 'Password (8 or more characters)' : 'Password';
   $('jPassword').autocomplete = up ? 'new-password' : 'current-password'; $('jPassword').minLength = up ? 8 : 0;
   $('joinGo').textContent = up ? 'Make account' : 'Sign in';
   $('joinTip').textContent = up ? 'Your friends will see your name. Use a password you do not use anywhere else.' : 'Forgot your password? Ask the owner to reset it.';
