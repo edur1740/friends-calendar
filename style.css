@@ -207,3 +207,11 @@ textarea{resize:none}
 #join .err,#own .err,#dlg .err{background:#fff;color:var(--ink)}#join .err::before,#own .err::before,#dlg .err::before{background:#d3121f;color:#fff}
 .top h1{flex-direction:column;align-items:flex-start}
 @media(min-width:1000px){#bar{max-width:600px}}
+#grid button{position:relative}
+#grid em{position:absolute;top:-4px;right:-1px;font:400 16px/1 system-ui,sans-serif}
+#grid .hol:not(.has):not(.on):not(.today){background:color-mix(in srgb,var(--m4) 45%,transparent);color:var(--fg)}
+#dayHol p{display:flex;align-items:center;gap:12px;margin:0 0 12px;background:var(--m4);color:var(--ink);border-radius:22px;padding:12px 18px;font:400 19px/1.2 Display,Impact,sans-serif}
+#dayHol span{font:400 28px/1 system-ui,sans-serif}
+.tile.party{background:var(--m4)}.soon .icon{font-size:28px;line-height:1}
+@media(min-width:700px){#grid em{font-size:22px;top:-2px;right:2px}}
+@media(max-width:359px){#grid em{font-size:14px}}

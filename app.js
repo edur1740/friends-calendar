@@ -100,6 +100,13 @@ function card(e) {
   return box;
 }
 // a line under "Coming up": tap it to open that day
+const goTo = day => { sel = day; view = date(day); view.setDate(1); draw(); $('dayName').scrollIntoView({ block: 'center' }); };
+function holidayRow(e) {
+  const b = el('button', '', { className: 'soon' }), d = date(e.day), tile = el('span', '', { className: 'tile party' }), info = el('span', '', { className: 'info' });
+  tile.append(el('small', d.toLocaleDateString([], { month: 'short' })), el('b', d.getDate()));
+  info.append(el('strong', e.holiday.map(h => h.name).join(', ')), el('small', d.toLocaleDateString([], { weekday: 'long' })));
+  b.append(tile, info, el('span', e.holiday[0].icon, { className: 'icon', ariaHidden: 'true' })); b.onclick = () => goTo(e.day); return b;
+}
 function soonRow(e) {
   const b = el('button', '', { className: 'soon' }), d = date(e.day), tile = el('span', '', { className: 'tile' }), info = el('span', '', { className: 'info' }), f = el('span', '', { className: 'faces' });
   tile.dataset.who = e.by; tile.style.setProperty('--c', tint(e.by));
@@ -108,7 +115,7 @@ function soonRow(e) {
   const yes = said(e, 'yes'); f.append(...yes.slice(0, 3).map(p => face(p))); if (yes.length > 3) f.append(el('b', '+' + (yes.length - 3), { className: 'face more' }));
   if (!myAnswer(e)) info.append(el('em', 'Are you going?'));
   b.append(tile, info, f);
-  b.onclick = () => { sel = e.day; view = date(sel); view.setDate(1); draw(); $('dayName').scrollIntoView({ block: 'center' }); };
+  b.onclick = () => goTo(e.day);
   return b;
 }
 async function act(btn, fn, args) {
@@ -130,15 +137,19 @@ function draw() {
       i.append(...(who.length ? who : ['']).map(p => { const u = el('u'); if (p) u.style.background = tint(p); return u; })); b.append(i);
       // an event day wears the colour of whoever added it, or a stripe each if several people did
       const by = [...new Set(on.map(e => tint(e.by)))].slice(0, 3); b.style.setProperty('--day', `linear-gradient(100deg, ${by.map((c, k) => `${c} ${k * 100 / by.length}% ${(k + 1) * 100 / by.length}%`).join(', ')})`); }
-    b.setAttribute('aria-label', longDay(s) + (n ? ', ' + n + (n > 1 ? ' events' : ' event') : ''));
+    const hol = holidays(s); if (hol.length) { b.append(el('em', hol[0].icon, { ariaHidden: 'true' })); b.classList.add('hol'); }
+    b.setAttribute('aria-label', longDay(s) + hol.map(h => ', ' + h.name).join('') + (n ? ', ' + n + (n > 1 ? ' events' : ' event') : ''));
     b.onclick = () => { sel = s; draw(); if (n) reveal(); };
     cells.push(b);
   }
   $('grid').replaceChildren(...cells);
   $('dayName').textContent = longDay(sel);
+  $('dayHol').replaceChildren(...holidays(sel).map(h => { const p = el('p'); p.append(el('span', h.icon, { ariaHidden: 'true' }), h.name); return p; }));
   const fill = (id, list, none, make) => $(id).replaceChildren(...(list.length ? list.map(make) : [el('p', none, { className: 'none' })]));
   fill('dayList', events.filter(e => e.day === sel), 'Nothing planned yet.', card);
-  fill('soon', events.filter(e => e.day >= today && e.day !== sel).slice(0, 10), 'Nothing else coming up.', soonRow);
+  const soon = events.filter(e => e.day >= today && e.day !== sel).slice(0, 10), hol = nextHoliday(today, sel);
+  if (hol) soon.push({ day: hol[0], holiday: hol[1] });
+  fill('soon', soon.sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0), 'Nothing else coming up.', e => e.holiday ? holidayRow(e) : soonRow(e));
   $('who').textContent = 'You are ' + me + (boss ? ', the owner.' : '.'); $('ownOpen').textContent = boss ? 'Account and owner controls' : 'Account';
 }
 // scroll just enough that the first event (or at least its answer buttons) clears the bar at the bottom
